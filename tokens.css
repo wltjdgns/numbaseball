@@ -1,0 +1,92 @@
+/* ==========================================================================
+   숫자야구 대결 — Design Tokens
+   어두운 화면: 밤 경기장 잔디빛 + 흙빛 강조 + 전광판 S(노랑)·B(초록)
+   밝은 화면: 낮 경기 모래빛 종이 + 벽돌빛 강조
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  --paper:         #16211C;   /* 카드, 입력칸 */
+  --paper-warm:    #0F1813;   /* 화면 배경 */
+  --paper-dark:    #24342C;   /* 배지, 진행 막대 바탕 */
+  --hairline:      #3D5448;   /* 테두리 */
+
+  --accent:        #F2A65A;   /* 주 버튼 (위에 --paper 글자) */
+  --accent-deep:   #D98A3D;
+  --accent-bright: #FFC48A;
+
+  --mark:          #9FD8C0;   /* 내 채팅, 준비 배지 (위에 --paper 글자) */
+  --mark-light:    #5E9C83;
+
+  --strike:        #FFD23F;   /* S 칩 */
+  --strike-ink:    #1A1405;
+  --ball:          #5EE08A;   /* B 칩 */
+  --ball-ink:      #08190E;
+  --danger:        #FF7B6E;
+  --coin:          #F2C14E;
+
+  --ink:           #EEF3EE;
+  --ink-soft:      #C7D3CB;
+  --ink-mute:      #97A89E;
+
+  --board:         #111B16;   /* 숫자 칸 바탕 */
+  --scrim:         #070C09;
+
+  --font-display: "IBM Plex Sans KR", "Pretendard", sans-serif;
+  --font-body:    "IBM Plex Sans KR", "Pretendard", sans-serif;
+  --font-num:     "IBM Plex Mono", ui-monospace, monospace;
+
+  --r-sm: 6px;
+  --r-md: 12px;
+  --r-lg: 20px;
+  --r-full: 999px;
+
+  /* 게임 허브 목록(hub.js) — 이 게임 색을 가리키는 --hub-* 변수, 새 색은 두지 않는다 */
+  --hub-backdrop:    color-mix(in srgb, var(--scrim) 70%, transparent);
+  --hub-surface:     var(--paper);
+  --hub-surface-alt: var(--paper-dark);
+  --hub-text:        var(--ink);
+  --hub-text-mute:   var(--ink-mute);
+  --hub-line:        var(--hairline);
+  --hub-accent:      var(--accent);
+  --hub-accent-text: var(--paper);
+  --hub-button-bg:   var(--paper-warm);
+  --hub-button-text: var(--ink);
+  --hub-radius:      var(--r-md);
+  --hub-font:        var(--font-body);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --paper:         #FFFDF7;
+  --paper-warm:    #F1EDE2;
+  --paper-dark:    #E2DCCB;
+  --hairline:      #C6BEA8;
+
+  --accent:        #A8461C;   /* 위에 --paper 글자 */
+  --accent-deep:   #8A3712;
+  --accent-bright: #D2683A;
+
+  --mark:          #24694F;   /* 위에 --paper 글자 */
+  --mark-light:    #5C9A82;
+
+  --strike:        #F5B700;
+  --strike-ink:    #221A00;
+  --ball:          #187A40;
+  --ball-ink:      #FFFFFF;
+  --danger:        #B3261E;
+  --coin:          #B5850F;
+
+  --ink:           #1B2620;
+  --ink-soft:      #3E4D44;
+  --ink-mute:      #5F6E65;
+
+  --board:         #FFFFFF;
+  --scrim:         #E6E1D4;   /* 밝은 덮개: 위 글자는 --ink */
+
+  --hub-backdrop:  color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+input::placeholder { color: var(--ink-mute); opacity: 1; }
