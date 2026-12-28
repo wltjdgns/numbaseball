@@ -31,6 +31,7 @@
   var STORE_KEY = 'jikeho-hub-y';
   var THEME_KEY = 'theme';
   var BOX_H = 72;
+  var MODE_H = 36;
   var EDGE = 8;
   var MOVE = 8;
   var TAP_MS = 300;
@@ -57,6 +58,19 @@
     '[data-hub-handle][data-playing]{width:10px;}' +
     '[data-hub-handle][data-playing]>span{top:8px;width:10px;height:56px;border-radius:5px 0 0 5px;opacity:.6;box-shadow:0 0 0 1px rgba(0,0,0,.1),-1px 1px 4px rgba(0,0,0,.18);}' +
     '[data-hub-handle][data-playing] svg{opacity:0;}' +
+    '[data-hub-mode]{position:fixed;right:env(safe-area-inset-right,0px);z-index:2147482999;width:28px;height:32px;margin:0;padding:0;' +
+    'box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:' + v('surface') + ';color:' + v('text') + ';' +
+    'border:1px solid ' + v('line') + ';border-right:0;border-radius:10px 0 0 10px;box-shadow:-1px 2px 10px rgba(0,0,0,.18);opacity:.8;' +
+    'cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;outline:none;' +
+    'transition:opacity .15s ease,width .18s ease,height .18s ease;}' +
+    '[data-hub-mode][hidden]{display:none;}' +
+    '[data-hub-mode] svg{display:block;width:14px;height:14px;}' +
+    '@media (hover:hover){[data-hub-mode]:hover{opacity:1;}}' +
+    '[data-hub-mode]:focus-visible{opacity:1;box-shadow:0 0 0 2px ' + v('accent') + ';}' +
+    // 놀이 중: 좁은 화면에서는 손잡이처럼 가장자리 10px 만 써서 게임 판을 가리지 않는다.
+    '[data-hub-mode][data-playing]{width:10px;height:26px;border-radius:5px 0 0 5px;opacity:.7;box-shadow:0 0 0 1px rgba(0,0,0,.1),-1px 1px 4px rgba(0,0,0,.18);}' +
+    '[data-hub-mode][data-playing] svg{width:8px;height:8px;}' +
+    '@media (min-width:600px){[data-hub-mode][data-playing]{width:20px;border-radius:7px 0 0 7px;}[data-hub-mode][data-playing] svg{width:12px;height:12px;}}' +
     '[data-hub]{position:fixed;inset:0;z-index:2147483000;font:16px/1.4 ' + v('font') + ';color:' + v('text') + ';text-align:left;}' +
     '[data-hub][data-closing]{pointer-events:none;}' +
     '[data-hub-backdrop]{position:absolute;inset:0;background:' + v('backdrop') + ';opacity:0;transition:opacity ' + FADE_MS + 'ms ease-out;}' +
@@ -107,6 +121,8 @@
 
   var state = null;
   var handle = null;
+  var mode = null;
+  var modeGrab = null;
   var cfg = { defaultY: 0.4 };
   var script = typeof document !== 'undefined' && document.currentScript;
   var scriptY = script && script.getAttribute ? parseFloat(script.getAttribute('data-default-y')) : NaN;
@@ -166,9 +182,13 @@
 
   function place(y) {
     if (!handle) return;
-    var top = Math.round(clampY(y, viewH(), BOX_H) - BOX_H / 2);
+    var top = Math.round(clampY(y, viewH() - MODE_H, BOX_H) - BOX_H / 2);
     handle.style.top = top + 'px';
-    handle.style.top = 'clamp(calc(env(safe-area-inset-top,0px) + ' + EDGE + 'px),' + top + 'px,calc(100% - env(safe-area-inset-bottom,0px) - ' + (BOX_H + EDGE) + 'px))';
+    handle.style.top = 'clamp(calc(env(safe-area-inset-top,0px) + ' + EDGE + 'px),' + top + 'px,calc(100% - env(safe-area-inset-bottom,0px) - ' + (BOX_H + MODE_H + EDGE) + 'px))';
+    if (mode) {
+      mode.style.top = top + BOX_H + 'px';
+      mode.style.top = 'calc(' + handle.style.top + ' + ' + BOX_H + 'px)';
+    }
     handleY = top + BOX_H / 2;
   }
 
@@ -176,6 +196,10 @@
     if (!handle) return;
     if (playing) handle.setAttribute('data-playing', ''); else handle.removeAttribute('data-playing');
     handle.hidden = !visible;
+    if (mode) {
+      if (playing) mode.setAttribute('data-playing', ''); else mode.removeAttribute('data-playing');
+      mode.hidden = !visible;
+    }
     if (!grab) place(readY() * viewH());
   }
 
@@ -216,6 +240,51 @@
     if (tapOpens({ startOn: true, endOn: inside(handle, e.clientX, e.clientY), moved: g.moved, dt: stamp(e) - g.t }, playing)) openFrom(handle);
   }
 
+  // 손잡이와 화면 모드 버튼에서 일어난 입력이 게임으로 새지 않게 막는다.
+  function quiet(n) {
+    ['touchstart', 'touchmove', 'mousedown', 'dblclick', 'contextmenu'].forEach(function (t) {
+      n.addEventListener(t, function (e) { e.stopPropagation(); });
+    });
+    ['mousemove', 'mouseup'].forEach(function (t) {
+      n.addEventListener(t, function (e) { if (grab || modeGrab || stamp(e) < ownUntil) e.stopPropagation(); });
+    });
+    n.addEventListener('touchend', function (e) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); });
+  }
+
+  function flip() { setTheme(theme() === 'dark' ? 'light' : 'dark'); }
+
+  function onModeDown(e) {
+    if (e.button > 0) return;
+    e.stopPropagation();
+    modeGrab = { id: e.pointerId, x: e.clientX, y: e.clientY, t: stamp(e) };
+    if (e.pointerType === 'mouse') e.preventDefault();
+  }
+
+  // 놀이 중에는 손잡이와 같은 규칙: 버튼 위에서 시작해 버튼 위에서 끝난 짧은 탭만 바꾼다.
+  function onModeUp(e) {
+    if (!modeGrab || e.pointerId !== modeGrab.id) return;
+    e.stopPropagation();
+    var g = modeGrab;
+    modeGrab = null;
+    ownUntil = stamp(e) + 500;
+    if (e.type !== 'pointerup') return;
+    var moved = Math.max(Math.abs(e.clientX - g.x), Math.abs(e.clientY - g.y));
+    if (tapOpens({ startOn: true, endOn: inside(mode, e.clientX, e.clientY), moved: moved, dt: stamp(e) - g.t }, playing)) flip();
+  }
+
+  function injectMode() {
+    mode = el('button', 'data-hub-mode');
+    mode.setAttribute('type', 'button');
+    mode.setAttribute('data-nodrag', '');
+    paintToggle(mode, true);
+    mode.addEventListener('pointerdown', onModeDown);
+    mode.addEventListener('pointerup', onModeUp);
+    mode.addEventListener('pointercancel', onModeUp);
+    quiet(mode);
+    mode.addEventListener('click', function (e) { e.stopPropagation(); if (e.detail === 0) flip(); });
+    document.body.appendChild(mode);
+  }
+
   function inject() {
     if (handle || !document.body) return;
     ensureStyle();
@@ -236,15 +305,10 @@
     handle.addEventListener('pointerup', onHandleUp);
     handle.addEventListener('pointercancel', onHandleUp);
     handle.addEventListener('lostpointercapture', onHandleUp);
-    ['touchstart', 'touchmove', 'mousedown', 'dblclick', 'contextmenu'].forEach(function (t) {
-      handle.addEventListener(t, function (e) { e.stopPropagation(); });
-    });
-    ['mousemove', 'mouseup'].forEach(function (t) {
-      handle.addEventListener(t, function (e) { if (grab || stamp(e) < ownUntil) e.stopPropagation(); });
-    });
-    handle.addEventListener('touchend', function (e) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); });
+    quiet(handle);
     handle.addEventListener('click', function (e) { e.stopPropagation(); if (e.detail === 0) openFrom(handle); });
     document.body.appendChild(handle);
+    injectMode();
     refresh();
     window.addEventListener('resize', refresh);
   }
@@ -266,12 +330,12 @@
     ['path', { d: 'M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M3 13l1.4-1.4M11.6 4.4L13 3', stroke: 'currentColor', 'stroke-width': '1.5', 'stroke-linecap': 'round', fill: 'none' }]];
   var MOON = [['path', { d: 'M13.5 10.2A6 6 0 0 1 5.8 2.5a6 6 0 1 0 7.7 7.7z', fill: 'currentColor' }]];
 
-  function paintToggle(b) {
+  function paintToggle(b, bare) {
     var to = theme() === 'dark' ? 'light' : 'dark';
     var label = to === 'light' ? '밝게' : '어둡게';
     while (b.firstChild) b.removeChild(b.firstChild);
     b.appendChild(svg(16, 16, to === 'light' ? SUN : MOON));
-    b.appendChild(el('span', null, label));
+    if (!bare) b.appendChild(el('span', null, label));
     b.setAttribute('aria-label', label + ' 보기');
     b.setAttribute('title', label + ' 보기');
   }
@@ -280,6 +344,7 @@
     t = norm(t);
     if (document.documentElement) document.documentElement.setAttribute('data-theme', t);
     if (state && state.themeBtn) paintToggle(state.themeBtn);
+    if (mode) paintToggle(mode, true);
     if (window.dispatchEvent && typeof CustomEvent === 'function') {
       window.dispatchEvent(new CustomEvent('jikeho-theme', { detail: { theme: t } }));
     }
@@ -398,7 +463,7 @@
     var themeBtn = el('button', 'data-hub-theme');
     themeBtn.setAttribute('type', 'button');
     paintToggle(themeBtn);
-    themeBtn.addEventListener('click', function () { setTheme(theme() === 'dark' ? 'light' : 'dark'); });
+    themeBtn.addEventListener('click', flip);
     head.appendChild(themeBtn);
     var shut = el('button', 'data-hub-close');
     shut.setAttribute('type', 'button');
